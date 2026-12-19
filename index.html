@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blackjack 21</title>
+<style>
+  :root{
+    --bg:#070b10; --panel:#0e1620; --panel2:#0b121a; --line:#1c2c3b;
+    --txt:#d6e4f0; --dim:#7f96ab; --cyan:#00e5ff; --green:#39ff88; --red:#ff4d6d; --amber:#ffc857;
+    --cw:clamp(58px,15vw,88px); --ch:calc(var(--cw)*1.42);
+    --mono:ui-monospace,"JetBrains Mono","Cascadia Code",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--mono);min-height:100%}
+  body{background:
+    radial-gradient(900px 500px at 50% -10%,rgba(0,229,255,.10),transparent 60%),
+    linear-gradient(rgba(0,229,255,.035) 1px,transparent 1px) 0 0/100% 32px,
+    linear-gradient(90deg,rgba(0,229,255,.035) 1px,transparent 1px) 0 0/32px 100%,
+    var(--bg);}
+  .wrap{max-width:900px;margin:0 auto;padding:16px 14px 28px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  h1{font-size:clamp(18px,4vw,24px);margin:0;letter-spacing:.04em;color:var(--cyan);text-shadow:0 0 14px rgba(0,229,255,.45)}
+  h1 small{color:var(--dim);font-weight:400;text-shadow:none}
+  .hud{display:flex;gap:8px;flex-wrap:wrap}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:92px}
+  .stat b{display:block;font-size:11px;color:var(--dim);font-weight:400;text-transform:uppercase;letter-spacing:.08em}
+  .stat span{font-size:18px;color:var(--green)}
+  .stat.bet span{color:var(--amber)}
+  .iconbtn{background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:8px 10px;cursor:pointer;font:inherit;font-size:13px}
+  .iconbtn:hover{border-color:var(--cyan)}
+
+  .table{background:linear-gradient(180deg,#0a1a24,#08131b);border:1px solid var(--line);border-radius:14px;padding:16px 14px;
+    box-shadow:inset 0 0 60px rgba(0,229,255,.05),0 10px 40px rgba(0,0,0,.4)}
+  .seat{min-height:calc(var(--ch) + 46px)}
+  .seat .label{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px}
+  .total{background:var(--panel2);border:1px solid var(--line);color:var(--txt);padding:2px 9px;border-radius:999px;font-size:13px;letter-spacing:0;text-transform:none}
+  .total.bust{color:var(--red);border-color:var(--red)}
+  .total.good{color:var(--green);border-color:var(--green)}
+  .hand{display:flex;align-items:flex-start;min-height:var(--ch);padding-left:2px}
+  .hand .card + .card{margin-left:calc(var(--cw) * -.32)}
+  .divider{height:1px;margin:14px 0;background:repeating-linear-gradient(90deg,var(--line) 0 8px,transparent 8px 16px)}
+  .status{min-height:46px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(14px,3.4vw,18px);margin:10px 0 2px;padding:8px;border-radius:8px}
+  .status.win{color:var(--green);text-shadow:0 0 12px rgba(57,255,136,.5)}
+  .status.lose{color:var(--red);text-shadow:0 0 12px rgba(255,77,109,.5)}
+  .status.push{color:var(--amber)}
+  .status.info{color:var(--dim)}
+
+  /* cartas */
+  .card{width:var(--cw);height:var(--ch);perspective:700px;flex:0 0 auto;position:relative}
+  .card.new{animation:dealIn .38s cubic-bezier(.2,.8,.3,1) both}
+  @keyframes dealIn{from{opacity:0;transform:translate(140px,-90px) rotate(14deg) scale(.8)}to{opacity:1;transform:none}}
+  .inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .5s}
+  .card.down .inner{transform:rotateY(180deg)}
+  .front,.back{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:9px;box-shadow:0 4px 14px rgba(0,0,0,.55)}
+  .front{background:#f4f8fb;color:#101820;border:1px solid #b9c7d3}
+  .card.red .front{color:#d62a4a}
+  .front .corner{position:absolute;display:flex;flex-direction:column;align-items:center;line-height:1;font-weight:700;font-size:calc(var(--cw)*.24)}
+  .front .corner i{font-style:normal;font-size:calc(var(--cw)*.22)}
+  .front .tl{top:6%;left:8%}
+  .front .br{bottom:6%;right:8%;transform:rotate(180deg)}
+  .front .mid{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--cw)*.5);opacity:.9}
+  .back{transform:rotateY(180deg);border:1px solid #0a6a78;
+    background:
+      repeating-linear-gradient(45deg,rgba(0,229,255,.18) 0 6px,transparent 6px 12px),
+      repeating-linear-gradient(-45deg,rgba(0,229,255,.18) 0 6px,transparent 6px 12px),
+      #08242d}
+  .back::after{content:"21";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--cyan);font-weight:700;font-size:calc(var(--cw)*.36);text-shadow:0 0 10px var(--cyan)}
+
+  /* controles */
+  .controls{margin-top:14px;display:grid;gap:12px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+  .btn{font:inherit;font-size:15px;font-weight:700;letter-spacing:.05em;padding:12px 20px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel);color:var(--txt);cursor:pointer;transition:.15s;min-width:104px}
+  .btn:hover:not(:disabled){transform:translateY(-1px);border-color:var(--cyan);box-shadow:0 0 14px rgba(0,229,255,.25)}
+  .btn:disabled{opacity:.38;cursor:not-allowed}
+  .btn.primary{background:linear-gradient(180deg,#0b5560,#07343c);border-color:var(--cyan);color:#eaffff}
+  .btn.hit{border-color:var(--green);color:var(--green)}
+  .btn.stand{border-color:var(--amber);color:var(--amber)}
+  .btn.dbl{border-color:var(--cyan);color:var(--cyan)}
+  .chip{width:58px;height:58px;border-radius:50%;border:3px dashed rgba(255,255,255,.55);font:inherit;font-weight:700;font-size:15px;color:#fff;cursor:pointer;
+    box-shadow:0 3px 10px rgba(0,0,0,.5),inset 0 0 0 4px rgba(0,0,0,.18);transition:.15s}
+  .chip:hover:not(:disabled){transform:translateY(-3px)}
+  .chip:disabled{opacity:.35;cursor:not-allowed}
+  .c10{background:#2b7de9}.c20{background:#14a36b}.c50{background:#d1792b}.c100{background:#7a3fc9}.c500{background:#b81f45}
+  .hidden{display:none !important}
+  .hint{font-size:12px;color:var(--dim);text-align:center}
+  .bar{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin-top:10px}
+  details{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:13px;color:var(--dim)}
+  summary{cursor:pointer;color:var(--txt)}
+  details ul{margin:8px 0 2px;padding-left:18px;line-height:1.6}
+  #log{margin-top:12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12px;color:var(--dim);min-height:76px}
+  #log div{padding:1px 0}
+  #log div:first-child{color:var(--txt)}
+  kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--txt)}
+  @media (prefers-reduced-motion:reduce){.card.new{animation:none}.inner{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>BLACKJACK<small>.exe</small></h1>
+    <div class="hud">
+      <div class="stat"><b>Saldo</b><span id="balance">0</span></div>
+      <div class="stat bet"><b>Aposta</b><span id="bet">0</span></div>
+      <button class="iconbtn" id="mute" title="Ligar/desligar efeitos sonoros" aria-label="Alternar efeitos">🔊 Efeitos</button>
+      <button class="iconbtn" id="musicBtn" title="Ligar/desligar música de fundo" aria-label="Alternar música">🎵 Música</button>
+    </div>
+  </header>
+
+  <main class="table">
+    <section class="seat">
+      <div class="label">Banca <span class="total" id="dTotal">–</span></div>
+      <div class="hand" id="dealerHand" aria-label="Mão da banca"></div>
+    </section>
+    <div class="divider"></div>
+    <section class="seat">
+      <div class="label">Você <span class="total" id="pTotal">–</span></div>
+      <div class="hand" id="playerHand" aria-label="Sua mão"></div>
+    </section>
+    <div class="status info" id="status" role="status" aria-live="polite">Faça sua aposta para começar.</div>
+  </main>
+
+  <div class="controls">
+    <div class="row" id="betControls">
+      <button class="chip c10" data-chip="10">10</button>
+      <button class="chip c20" data-chip="20">20</button>
+      <button class="chip c50" data-chip="50">50</button>
+      <button class="chip c100" data-chip="100">100</button>
+      <button class="chip c500" data-chip="500">500</button>
+    </div>
+    <div class="row" id="betActions">
+      <button class="btn" id="clearBet">Limpar</button>
+      <button class="btn" id="repeatBet">Repetir aposta</button>
+      <button class="btn primary" id="dealBtn">Distribuir ⏎</button>
+    </div>
+    <div class="row hidden" id="playActions">
+      <button class="btn hit" id="hitBtn">Pedir (H)</button>
+      <button class="btn stand" id="standBtn">Parar (S)</button>
+      <button class="btn dbl" id="dblBtn">Dobrar (D)</button>
+    </div>
+    <div class="row hidden" id="overActions">
+      <button class="btn primary" id="nextBtn">Nova rodada ⏎</button>
+    </div>
+    <div class="row hidden" id="brokeActions">
+      <button class="btn primary" id="resetBtn">Reiniciar com 1000 fichas</button>
+    </div>
+  </div>
+
+  <div class="bar">
+    <span id="shoeInfo">Baralho: 52 cartas</span>
+    <span id="statsInfo">Rodadas 0 · Vitórias 0 · Derrotas 0 · Empates 0</span>
+  </div>
+
+  <div id="log" aria-label="Histórico"></div>
+
+  <details>
+    <summary>Regras</summary>
+    <ul>
+      <li>Baralho de 52 cartas, embaralhado com <b>Fisher-Yates</b>; é reembaralhado quando restam menos de 15 cartas.</li>
+      <li><b>Ás</b> vale 11, e passa a valer 1 automaticamente sempre que a mão estouraria. Mão com Ás valendo 11 é <i>soft</i> e mostra os dois totais (ex.: 17 / 7).</li>
+      <li>J, Q e K valem 10. Objetivo: chegar o mais perto possível de 21 sem passar.</li>
+      <li><b>Banca:</b> compra enquanto tiver 16 ou menos e <b>para em qualquer 17 ou mais</b> (inclusive 17 soft). Sem escolhas.</li>
+      <li><b>Blackjack</b> (Ás + carta de 10 nas duas primeiras) paga <b>3:2</b>. Vitória comum paga 1:1; empate devolve a aposta.</li>
+      <li><b>Dobrar:</b> só com as duas primeiras cartas; dobra a aposta e você recebe exatamente mais uma carta.</li>
+      <li>Atalhos: <kbd>H</kbd> pedir · <kbd>S</kbd> parar · <kbd>D</kbd> dobrar · <kbd>Enter</kbd> distribuir/nova rodada.</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ===================== Baralho + Fisher-Yates ===================== */
+  const SUITS = ['♠', '♥', '♦', '♣'];
+  const RANKS = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+
+  function newDeck() {
+    const d = [];
+    for (const s of SUITS) for (const r of RANKS) d.push({ r, s });
+    return d;
+  }
+
+  // inteiro uniforme em [0, n) sem viés de módulo
+  function randInt(n) {
+    if (window.crypto && crypto.getRandomValues) {
+      const max = Math.floor(0x100000000 / n) * n;
+      const a = new Uint32Array(1);
+      do { crypto.getRandomValues(a); } while (a[0] >= max);
+      return a[0] % n;
+    }
+    return Math.floor(Math.random() * n);
+  }
+
+  // Fisher-Yates (Knuth): percorre de trás para frente trocando com um índice aleatório ≤ i
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = randInt(i + 1);
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  /* ===================== Valor da mão (Ás dinâmico) ===================== */
+  function cardBase(c) {
+    if (c.r === 'A') return 11;
+    if (c.r === 'J' || c.r === 'Q' || c.r === 'K') return 10;
+    return parseInt(c.r, 10);
+  }
+
+  // Todo Ás começa valendo 11; enquanto estourar e houver Ás valendo 11, ele vira 1.
+  function handValue(cards) {
+    let total = 0, aces = 0;
+    for (const c of cards) {
+      total += cardBase(c);
+      if (c.r === 'A') aces++;
+    }
+    while (total > 21 && aces > 0) { total -= 10; aces--; }
+    return { total, soft: aces > 0 };   // soft = ainda existe Ás valendo 11
+  }
+  const isBlackjack = h => h.length === 2 && handValue(h).total === 21;
+
+  // Regra fixa da banca: compra com <17, para com ≥17 (inclusive soft 17)
+  const dealerMustHit = h => handValue(h).total < 17;
+
+  /* ===================== Estado ===================== */
+  const KEY = 'jogos.blackjack.v1';
+  const START = 1000, MIN_BET = 10;
+  let shoe = shuffle(newDeck());
+  let player = [], dealer = [];
+  let bet = 0, lastBet = 0, balance = START;
+  let phase = 'bet';        // bet | player | dealer | over
+  let busy = false;
+  let holeEl = null;
+  let stats = { rounds: 0, wins: 0, losses: 0, pushes: 0 };
+  let muted = false;
+  let musicOn = true;
+
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (s) {
+      if (Number.isFinite(s.balance)) balance = s.balance;
+      if (s.stats) stats = Object.assign(stats, s.stats);
+      muted = !!s.muted;
+      if (typeof s.musicOn === 'boolean') musicOn = s.musicOn;
+      if (Number.isFinite(s.lastBet)) lastBet = s.lastBet;
+    }
+  } catch (e) {}
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({ balance, stats, muted, musicOn, lastBet })); } catch (e) {}
+  }
+
+  /* ===================== Som (WebAudio) ===================== */
+  let ctx = null;
+  function audio() {
+    if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function tone(f, d = 0.1, type = 'square', g = 0.05, delay = 0) {
+    if (muted) return;
+    const c = audio(); if (!c) return;
+    const t = c.currentTime + delay;
+    const o = c.createOscillator(), v = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    v.gain.setValueAtTime(g, t);
+    v.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(v).connect(c.destination);
+    o.start(t); o.stop(t + d + 0.02);
+  }
+  const sfx = {
+    chip:  () => tone(900, .05, 'triangle', .06),
+    deal:  () => { tone(300, .06, 'square', .04); tone(180, .05, 'square', .03, .03); },
+    flip:  () => tone(620, .09, 'sawtooth', .04),
+    win:   () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .16, 'triangle', .07, i * .09)),
+    bj:    () => [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, .18, 'triangle', .08, i * .08)),
+    lose:  () => [330, 262, 196].forEach((f, i) => tone(f, .22, 'sawtooth', .05, i * .14)),
+    push:  () => { tone(440, .12, 'sine', .06); tone(440, .12, 'sine', .06, .16); }
+  };
+
+  /* ===================== Música de fundo (procedural) ===================== */
+  // Loop synthwave em Lá menor: Am – F – C – G, baixo + arpejo + chimbal. Tudo gerado via WebAudio.
+  const M = {
+    bpm: 104, step: 0, next: 0, timer: null, gain: null, noise: null,
+    chords: [
+      { root: 45, tones: [57, 60, 64] },   // Am
+      { root: 41, tones: [53, 57, 60] },   // F
+      { root: 48, tones: [60, 64, 67] },   // C
+      { root: 43, tones: [55, 59, 62] }    // G
+    ]
+  };
+  const mf = n => 440 * Math.pow(2, (n - 69) / 12);
+
+  function mNote(f, t, d, type, g, cutoff) {
+    const c = ctx;
+    const o = c.createOscillator(), v = c.createGain(), lp = c.createBiquadFilter();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    lp.type = 'lowpass'; lp.frequency.value = cutoff;
+    v.gain.setValueAtTime(0.0001, t);
+    v.gain.exponentialRampToValueAtTime(g, t + 0.012);
+    v.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(lp).connect(v).connect(M.gain);
+    o.start(t); o.stop(t + d + 0.03);
+  }
+  function mHat(t, g) {
+    const c = ctx;
+    if (!M.noise) {
+      const b = c.createBuffer(1, c.sampleRate * 0.1, c.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      M.noise = b;
+    }
+    const s = c.createBufferSource(), hp = c.createBiquadFilter(), v = c.createGain();
+    s.buffer = M.noise; hp.type = 'highpass'; hp.frequency.value = 7000;
+    v.gain.setValueAtTime(g, t); v.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    s.connect(hp).connect(v).connect(M.gain);
+    s.start(t); s.stop(t + 0.07);
+  }
+  function mSchedule() {
+    const spb = 60 / M.bpm / 4;                       // duração de uma semicolcheia
+    while (M.next < ctx.currentTime + 0.3) {
+      const s = M.step % 64, bar = Math.floor(s / 16), k = s % 16, ch = M.chords[bar];
+      if (k % 4 === 0) mNote(mf(ch.root), M.next, spb * 3.6, 'triangle', 0.55, 600);
+      if (k % 2 === 0) {
+        const idx = (k / 2) % 4, tone = ch.tones[[0, 1, 2, 1][idx]] + (k === 6 || k === 14 ? 12 : 0);
+        mNote(mf(tone), M.next, spb * 1.8, 'square', 0.10, 2200);
+      }
+      if (k % 4 === 2) mHat(M.next, 0.12);
+      if (k === 0 && bar % 2 === 0) mNote(mf(ch.tones[2] + 12), M.next, spb * 14, 'sine', 0.07, 3000);  // pad suave
+      M.next += spb; M.step++;
+    }
+  }
+  function musicStart() {
+    if (!musicOn || M.timer) return;
+    const c = audio(); if (!c) return;
+    if (!M.gain) { M.gain = c.createGain(); M.gain.gain.value = 0.16; M.gain.connect(c.destination); }
+    M.next = c.currentTime + 0.1;
+    M.timer = setInterval(mSchedule, 60);
+  }
+  function musicStop() {
+    if (M.timer) { clearInterval(M.timer); M.timer = null; }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { musicStop(); if (ctx && ctx.state === 'running') ctx.suspend(); }
+    else if (musicOn) { audio(); musicStart(); }
+  });
+  // navegadores só liberam áudio após um gesto do usuário
+  ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => musicStart(), { once: false, passive: true }));
+
+  /* ===================== DOM ===================== */
+  const $ = id => document.getElementById(id);
+  const el = {
+    balance: $('balance'), bet: $('bet'), status: $('status'),
+    dHand: $('dealerHand'), pHand: $('playerHand'), dTotal: $('dTotal'), pTotal: $('pTotal'),
+    betControls: $('betControls'), betActions: $('betActions'), playActions: $('playActions'),
+    overActions: $('overActions'), brokeActions: $('brokeActions'),
+    hit: $('hitBtn'), stand: $('standBtn'), dbl: $('dblBtn'), deal: $('dealBtn'),
+    clear: $('clearBet'), repeat: $('repeatBet'), next: $('nextBtn'), reset: $('resetBtn'),
+    shoe: $('shoeInfo'), stats: $('statsInfo'), log: $('log'), mute: $('mute'), musicBtn: $('musicBtn')
+  };
+  const chips = [...document.querySelectorAll('.chip')];
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  function log(msg) {
+    const d = document.createElement('div');
+    d.textContent = msg;
+    el.log.prepend(d);
+    while (el.log.children.length > 6) el.log.lastChild.remove();
+  }
+  function setStatus(msg, cls = 'info') {
+    el.status.textContent = msg;
+    el.status.className = 'status ' + cls;
+  }
+  const fmt = c => c.r + c.s;
+  const isRed = c => c.s === '♥' || c.s === '♦';
+
+  function makeCard(c, down) {
+    const d = document.createElement('div');
+    d.className = 'card new' + (down ? ' down' : '') + (isRed(c) ? ' red' : '');
+    d.innerHTML =
+      '<div class="inner">' +
+        '<div class="front">' +
+          `<div class="corner tl">${c.r}<i>${c.s}</i></div>` +
+          `<div class="mid">${c.s}</div>` +
+          `<div class="corner br">${c.r}<i>${c.s}</i></div>` +
+        '</div><div class="back"></div></div>';
+    d.setAttribute('aria-label', down ? 'Carta virada' : `${c.r} de ${c.s}`);
+    return d;
+  }
+
+  async function give(hand, container, down = false) {
+    const c = shoe.pop();
+    hand.push(c);
+    const node = makeCard(c, down);
+    container.appendChild(node);
+    if (down) holeEl = node;
+    sfx.deal();
+    updateTotals();
+    updateInfo();
+    await sleep(380);
+    return c;
+  }
+
+  async function reveal() {
+    if (holeEl && holeEl.classList.contains('down')) {
+      holeEl.classList.remove('down');
+      holeEl.setAttribute('aria-label', `${dealer[1].r} de ${dealer[1].s}`);
+      sfx.flip();
+      holeEl = null;
+      updateTotals(true);
+      await sleep(550);
+    }
+    updateTotals(true);
+  }
+
+  function totalLabel(hand) {
+    const v = handValue(hand);
+    if (v.total > 21) return { text: `${v.total} · estourou`, cls: 'bust' };
+    if (v.soft && v.total < 21) return { text: `${v.total} / ${v.total - 10}`, cls: '' };
+    return { text: String(v.total), cls: v.total === 21 ? 'good' : '' };
+  }
+
+  function updateTotals(showAll = false) {
+    if (!player.length) { el.pTotal.textContent = '–'; el.pTotal.className = 'total'; }
+    else { const t = totalLabel(player); el.pTotal.textContent = t.text; el.pTotal.className = 'total ' + t.cls; }
+
+    if (!dealer.length) { el.dTotal.textContent = '–'; el.dTotal.className = 'total'; return; }
+    const hidden = holeEl && !showAll;
+    if (hidden) {
+      const up = handValue([dealer[0]]).total;
+      el.dTotal.textContent = up + ' + ?';
+      el.dTotal.className = 'total';
+    } else {
+      const t = totalLabel(dealer);
+      el.dTotal.textContent = t.text; el.dTotal.className = 'total ' + t.cls;
+    }
+  }
+
+  function updateInfo() {
+    el.shoe.textContent = `Baralho: ${shoe.length} cartas`;
+    el.stats.textContent = `Rodadas ${stats.rounds} · Vitórias ${stats.wins} · Derrotas ${stats.losses} · Empates ${stats.pushes}`;
+  }
+
+  function updateUI() {
+    el.balance.textContent = balance;
+    el.bet.textContent = bet;
+    const broke = phase === 'bet' && balance < MIN_BET;
+    el.betControls.classList.toggle('hidden', phase !== 'bet' || broke);
+    el.betActions.classList.toggle('hidden', phase !== 'bet' || broke);
+    el.playActions.classList.toggle('hidden', phase !== 'player');
+    el.overActions.classList.toggle('hidden', phase !== 'over' || balance < MIN_BET);
+    el.brokeActions.classList.toggle('hidden', !(broke || (phase === 'over' && balance < MIN_BET)));
+
+    chips.forEach(b => b.disabled = busy || bet + (+b.dataset.chip) > balance);
+    el.clear.disabled = busy || bet === 0;
+    el.repeat.disabled = busy || !lastBet || lastBet > balance || bet === lastBet;
+    el.deal.disabled = busy || bet < MIN_BET || bet > balance;
+
+    const canAct = phase === 'player' && !busy;
+    el.hit.disabled = !canAct;
+    el.stand.disabled = !canAct;
+    el.dbl.disabled = !(canAct && player.length === 2 && balance >= bet);
+    el.next.disabled = busy;
+    updateInfo();
+  }
+
+  /* ===================== Fluxo da rodada ===================== */
+  function addBet(n) {
+    if (phase !== 'bet' || busy || bet + n > balance) return;
+    bet += n; sfx.chip(); updateUI();
+  }
+
+  async function deal() {
+    if (busy || phase !== 'bet' || bet < MIN_BET || bet > balance) return;
+    busy = true; audio();
+    balance -= bet; lastBet = bet; save();
+    if (shoe.length < 15) {
+      shoe = shuffle(newDeck());
+      log('Baralho reembaralhado com Fisher-Yates.');
+    }
+    player = []; dealer = []; holeEl = null;
+    el.pHand.innerHTML = ''; el.dHand.innerHTML = '';
+    phase = 'player';
+    setStatus('Distribuindo…');
+    updateTotals(); updateUI();
+
+    await give(player, el.pHand);
+    await give(dealer, el.dHand);
+    await give(player, el.pHand);
+    await give(dealer, el.dHand, true);
+
+    if (isBlackjack(player) || isBlackjack(dealer)) {
+      await reveal();
+      await settle();
+      return;
+    }
+    setStatus('Sua vez: pedir, parar ou dobrar?');
+    busy = false; updateUI();
+  }
+
+  async function hit() {
+    if (busy || phase !== 'player') return;
+    busy = true; updateUI();
+    const c = await give(player, el.pHand);
+    log(`Você comprou ${fmt(c)} → ${handValue(player).total}`);
+    const v = handValue(player).total;
+    if (v > 21) { await reveal(); await settle(); }
+    else if (v === 21) { await dealerPlay(); }
+    else { busy = false; updateUI(); }
+  }
+
+  async function stand() {
+    if (busy || phase !== 'player') return;
+    busy = true; updateUI();
+    log(`Você parou com ${handValue(player).total}`);
+    await dealerPlay();
+  }
+
+  async function doubleDown() {
+    if (busy || phase !== 'player' || player.length !== 2 || balance < bet) return;
+    busy = true;
+    balance -= bet; bet *= 2; sfx.chip(); updateUI();
+    const c = await give(player, el.pHand);
+    log(`Você dobrou e recebeu ${fmt(c)} → ${handValue(player).total}`);
+    if (handValue(player).total > 21) { await reveal(); await settle(); }
+    else await dealerPlay();
+  }
+
+  async function dealerPlay() {
+    phase = 'dealer';
+    setStatus('Vez da banca…');
+    updateUI();
+    await reveal();
+    while (dealerMustHit(dealer)) {
+      await sleep(450);
+      const c = await give(dealer, el.dHand);
+      log(`Banca comprou ${fmt(c)} → ${handValue(dealer).total}`);
+    }
+    await sleep(250);
+    await settle();
+  }
+
+  async function settle() {
+    const pv = handValue(player).total, dv = handValue(dealer).total;
+    const pBJ = isBlackjack(player), dBJ = isBlackjack(dealer);
+    let result, msg, payout = 0;
+
+    if (pBJ && dBJ)      { result = 'push'; msg = 'Dois blackjacks: empate.'; payout = bet; }
+    else if (pBJ)        { result = 'bj';   msg = `BLACKJACK! Paga 3:2 (+${bet * 1.5}).`; payout = bet + bet * 1.5; }
+    else if (dBJ)        { result = 'lose'; msg = 'A banca tem blackjack.'; }
+    else if (pv > 21)    { result = 'lose'; msg = `Você estourou com ${pv}.`; }
+    else if (dv > 21)    { result = 'win';  msg = `A banca estourou com ${dv}! Você ganhou +${bet}.`; payout = bet * 2; }
+    else if (pv > dv)    { result = 'win';  msg = `${pv} contra ${dv}. Você ganhou +${bet}.`; payout = bet * 2; }
+    else if (pv < dv)    { result = 'lose'; msg = `${pv} contra ${dv}. A banca venceu.`; }
+    else                 { result = 'push'; msg = `Empate em ${pv}. Aposta devolvida.`; payout = bet; }
+
+    balance += payout;
+    stats.rounds++;
+    if (result === 'win' || result === 'bj') stats.wins++;
+    else if (result === 'lose') stats.losses++;
+    else stats.pushes++;
+
+    if (result === 'bj') sfx.bj(); else if (result === 'win') sfx.win();
+    else if (result === 'lose') sfx.lose(); else sfx.push();
+
+    setStatus(msg, result === 'lose' ? 'lose' : result === 'push' ? 'push' : 'win');
+    log(msg);
+    phase = 'over'; busy = false;
+    save(); updateUI();
+    if (balance < MIN_BET) setStatus('Saldo insuficiente. Reinicie para jogar de novo.', 'lose');
+  }
+
+  function newRound() {
+    if (phase !== 'over' || busy || balance < MIN_BET) return;
+    player = []; dealer = []; holeEl = null;
+    el.pHand.innerHTML = ''; el.dHand.innerHTML = '';
+    phase = 'bet';
+    bet = Math.min(lastBet, balance);
+    updateTotals();
+    setStatus('Ajuste a aposta e distribua.');
+    updateUI();
+  }
+
+  function resetAll() {
+    balance = START; bet = 0; lastBet = 0;
+    stats = { rounds: 0, wins: 0, losses: 0, pushes: 0 };
+    player = []; dealer = []; holeEl = null;
+    el.pHand.innerHTML = ''; el.dHand.innerHTML = '';
+    shoe = shuffle(newDeck());
+    phase = 'bet'; busy = false;
+    updateTotals();
+    setStatus('Saldo reiniciado. Faça sua aposta.');
+    log('Novo jogo: 1000 fichas e baralho embaralhado.');
+    save(); updateUI();
+  }
+
+  /* ===================== Eventos ===================== */
+  chips.forEach(b => b.addEventListener('click', () => addBet(+b.dataset.chip)));
+  el.clear.addEventListener('click', () => { if (phase === 'bet' && !busy) { bet = 0; updateUI(); } });
+  el.repeat.addEventListener('click', () => { if (phase === 'bet' && !busy && lastBet <= balance) { bet = lastBet; sfx.chip(); updateUI(); } });
+  el.deal.addEventListener('click', deal);
+  el.hit.addEventListener('click', hit);
+  el.stand.addEventListener('click', stand);
+  el.dbl.addEventListener('click', doubleDown);
+  el.next.addEventListener('click', newRound);
+  el.reset.addEventListener('click', resetAll);
+  el.mute.addEventListener('click', () => {
+    muted = !muted; save();
+    el.mute.textContent = muted ? '🔇 Efeitos' : '🔊 Efeitos';
+    if (!muted) sfx.chip();
+  });
+  el.musicBtn.addEventListener('click', () => {
+    musicOn = !musicOn; save();
+    el.musicBtn.textContent = musicOn ? '🎵 Música' : '🔕 Música';
+    if (musicOn) musicStart(); else musicStop();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'h') hit();
+    else if (k === 's') stand();
+    else if (k === 'd') doubleDown();
+    else if (k === 'enter') {
+      if (e.target && e.target.tagName === 'BUTTON') return;   // Enter no botão focado já aciona o clique
+      if (phase === 'bet') deal(); else if (phase === 'over') newRound();
+    }
+  });
+
+  /* ===================== Início ===================== */
+  el.mute.textContent = muted ? '🔇 Efeitos' : '🔊 Efeitos';
+  el.musicBtn.textContent = musicOn ? '🎵 Música' : '🔕 Música';
+  if (balance < MIN_BET) { balance = START; }
+  bet = Math.min(lastBet, balance);
+  updateTotals();
+  updateUI();
+  log('Baralho embaralhado com Fisher-Yates. Boa sorte!');
+})();
+</script>
+</body>
+</html>
